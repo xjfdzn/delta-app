@@ -111,6 +111,7 @@ fun FichaTab(country: Country) {
         val energy = byKey[InfoRepository.KEY_ENERGY]
         val energyJson = if (energy?.manual == true) null else json(energy?.value)
         val plugs = energyJson?.optJSONArray("plugs")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
+        val brazilOk = plugs.any { p -> listOf("Type C", "Type N", "tipo C", "tipo N", "Europlug").any { p.contains(it, true) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickChip("Visto", visaText ?: "…", Modifier.weight(1f), good = visaText?.startsWith("Isento") == true)
             QuickChip(
@@ -132,7 +133,6 @@ fun FichaTab(country: Country) {
                 } ?: "…",
                 Modifier.weight(1f),
             )
-            val brazilOk = plugs.any { p -> listOf("Type C", "Type N", "tipo C", "tipo N", "Europlug").any { p.contains(it, true) } }
             QuickChip(
                 "Tomada",
                 if (energy?.manual == true) energy.value else plugs.joinToString().ifBlank { "…" },

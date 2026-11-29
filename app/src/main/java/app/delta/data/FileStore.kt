@@ -33,14 +33,16 @@ class FileStore(private val context: Context) {
         null
     }
 
-    fun saveGpx(uri: Uri): String? = try {
-        val file = File(gpxDir, newId() + ".gpx")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(file).use { input.copyTo(it) }
-        } ?: return null
-        file.absolutePath
-    } catch (_: Exception) {
-        null
+    fun saveGpx(uri: Uri): String? {
+        return try {
+            val file = File(gpxDir, newId() + ".gpx")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(file).use { input.copyTo(it) }
+            } ?: return null
+            file.absolutePath
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** Lê os pontos de um GPX (trkpt e rtept). */

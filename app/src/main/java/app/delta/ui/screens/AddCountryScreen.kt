@@ -1,4 +1,4 @@
-package app.delta.ui
+package app.delta.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -13,7 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -25,9 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,38 +39,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.delta.data.Country
-import app.delta.data.CountryRepository
-import java.text.Normalizer
+import app.delta.ui.components.normalizedForSearch
+import app.delta.ui.graph
+import kotlinx.coroutines.launch
 
+/** Tela 2: escolher um país para criar o cofre dele. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun CountriesScreen(
-    repository: CountryRepository,
-    onOpenCountry: (String) -> Unit,
-    onOpenDiagnostics: () -> Unit,
-) {
+fun AddCountryScreen(onBack: () -> Unit, onPicked: (String) -> Unit) {
+    val g = graph()
+    val scope = rememberCoroutineScope()
     var countries by remember { mutableStateOf<List<Country>>(emptyList()) }
+    val vault by g.vault.vault.countries().collectAsState(initial = emptyList())
+    val inVault = vault.map { it.cca2 }.toSet()
     var query by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(Unit) { countries = repository.all() }
+    LaunchedEffect(Unit) { countries = g.countries.all() }
 
-    val needle = query.normalized()
+    val needle = query.normalizedForSearch()
     val filtered = countries.filter {
         needle.isBlank() ||
-            it.namePt.normalized().contains(needle) ||
-            it.nameEn.normalized().contains(needle) ||
+            it.namePt.normalizedForSearch().contains(needle) ||
+            it.nameEn.normalizedForSearch().contains(needle) ||
             it.cca2.equals(query.trim(), ignoreCase = true) ||
             it.cca3.equals(query.trim(), ignoreCase = true)
     }
-    val grouped = filtered.groupBy { it.region }.toSortedMap()
+    val grouped = filtered.groupBy { it.region }.toSortedMap(compareBy { it.normalizedForSearch() })
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Delta", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = onOpenDiagnostics) {
-                        Icon(Icons.Filled.Build, contentDescription = "Testar APIs")
-                    }
+                title = { Text("Adicionar país") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
             )
         },
@@ -81,12 +84,6 @@ fun CountriesScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
-            )
-            Text(
-                "${filtered.size} países e territórios",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             LazyColumn(Modifier.fillMaxSize()) {
                 grouped.forEach { (region, list) ->
@@ -102,37 +99,37 @@ fun CountriesScreen(
                         )
                     }
                     items(list, key = { it.cca2 }) { country ->
-                        CountryRow(country) { onOpenCountry(country.cca2) }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    scope.launch {
+                                        g.vault.ensureCountry(country.cca2)
+                                        onPicked(country.cca2)
+                                    }
+                                }
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(country.flag, fontSize = 28.sp)
+                            Column(Modifier.weight(1f)) {
+                                Text(country.namePt, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                if (country.capitals.isNotEmpty()) {
+                                    Text(
+                                        country.capitals.joinToString(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (country.cca2 in inVault) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = "Já no cofre", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun CountryRow(country: Country, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text(country.flag, fontSize = 28.sp)
-        Column {
-            Text(country.namePt, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            if (country.capitals.isNotEmpty()) {
-                Text(
-                    country.capitals.joinToString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-private fun String.normalized(): String =
-    Normalizer.normalize(trim().lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")

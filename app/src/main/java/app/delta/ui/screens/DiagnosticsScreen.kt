@@ -1,4 +1,4 @@
-package app.delta.ui
+package app.delta.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

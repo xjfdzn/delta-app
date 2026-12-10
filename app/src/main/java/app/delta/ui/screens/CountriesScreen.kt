@@ -55,16 +55,14 @@ import app.delta.ui.components.FilterPill
 import app.delta.ui.components.Pill
 import app.delta.ui.components.countryStatusColors
 import app.delta.ui.graph
-import app.delta.widget.NextTripWidget
 
-/** Tela 1: Meus países. */
+/** Aba Países: guia de consulta com a ficha de cada país. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(nav: NavController) {
+fun CountriesScreen(nav: NavController) {
     val g = graph()
     val vault by g.vault.vault.countries().collectAsState(initial = null)
     val itemCounts by g.vault.vault.itemCounts().collectAsState(initial = emptyList())
-    val researchCounts by g.vault.vault.researchCounts().collectAsState(initial = emptyList())
     val trips by g.vault.trips.trips().collectAsState(initial = emptyList())
     var ref by remember { mutableStateOf<Map<String, Country>>(emptyMap()) }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -72,31 +70,20 @@ fun HomeScreen(nav: NavController) {
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         ref = g.countries.all().associateBy { it.cca2 }
-        NextTripWidget.updateAll(context)
     }
 
-    val today = Dates.today()
-    val current = trips.firstOrNull {
-        val a = Dates.parse(it.startDate)
-        val b = Dates.parse(it.endDate)
-        a != null && b != null && !today.isBefore(a) && !today.isAfter(b)
-    }
-    val next = trips.filter { Dates.parse(it.startDate)?.isAfter(today) == true }.minByOrNull { it.startDate }
     val list = (vault ?: emptyList()).filter { !it.archived && (filter == null || it.status == filter) }
     val ic = itemCounts.associate { it.cca2 to it.n }
-    val rc = researchCounts.associate { it.cca2 to it.n }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Delta", fontWeight = FontWeight.Bold) },
+                title = { Text("Países", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = { nav.navigate("search") }) { Icon(Icons.Filled.Search, contentDescription = "Buscar") }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Importar do Google Maps") }, onClick = { menu = false; nav.navigate("import") })
-                        DropdownMenuItem(text = { Text("Nova viagem") }, onClick = { menu = false; nav.navigate(Routes.tripEdit()) })
-                        DropdownMenuItem(text = { Text("Testar APIs") }, onClick = { menu = false; nav.navigate("diagnostics") })
+                        AppMenuItems(nav) { menu = false }
                     }
                 },
             )
@@ -116,10 +103,6 @@ fun HomeScreen(nav: NavController) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val banner = current ?: next
-            if (banner != null) {
-                item(span = { GridItemSpan(2) }) { TripBanner(banner, isCurrent = banner == current) { nav.navigate(Routes.trip(banner.id)) } }
-            }
             item(span = { GridItemSpan(2) }) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterPill("Todos · ${vault?.count { !it.archived } ?: 0}", filter == null) { filter = null }
@@ -129,8 +112,8 @@ fun HomeScreen(nav: NavController) {
             if (vault != null && list.isEmpty()) {
                 item(span = { GridItemSpan(2) }) {
                     EmptyState(
-                        if (filter == null) "Escolha seu primeiro país" else "Nenhum país aqui",
-                        "Toque em + País, importe sua lista do Google Maps ou compartilhe um lugar de outro app para o Delta.",
+                        if (filter == null) "Nenhum país ainda" else "Nenhum país aqui",
+                        "Os países das suas viagens e dos lugares salvos aparecem aqui. Toque em + País para consultar outro.",
                     )
                 }
             }
@@ -150,9 +133,9 @@ fun HomeScreen(nav: NavController) {
                             maxLines = 1,
                         )
                         val n = ic[vc.cca2] ?: 0
-                        val r = rc[vc.cca2] ?: 0
+                        val tc = trips.count { vc.cca2 in it.countries.split(",") }
                         Text(
-                            "$n ${if (n == 1) "item" else "itens"}" + if (r > 0) " · $r ${if (r == 1) "pesquisa" else "pesquisas"}" else "",
+                            "$n ${if (n == 1) "lugar" else "lugares"}" + if (tc > 0) " · $tc ${if (tc == 1) "viagem" else "viagens"}" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -161,33 +144,6 @@ fun HomeScreen(nav: NavController) {
                 }
             }
             item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(72.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun TripBanner(trip: Trip, isCurrent: Boolean, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (isCurrent) "VIAGEM EM ANDAMENTO" else "PRÓXIMA VIAGEM",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(trip.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                val d = Dates.daysUntil(trip.startDate)
-                if (!isCurrent && d != null) {
-                    Text(if (d == 1L) "falta 1 dia" else "faltam $d dias", fontWeight = FontWeight.SemiBold)
-                }
-            }
-            Text(Dates.range(trip.startDate, trip.endDate))
-            if (isCurrent) Text("Toque para ver o roteiro de hoje", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

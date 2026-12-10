@@ -80,7 +80,7 @@ fun SearchScreen(nav: NavController) {
                     Text(c.flag, fontSize = 22.sp)
                     Column {
                         Text(c.namePt, fontWeight = FontWeight.Medium)
-                        Text(if (c.cca2 in inVault) "No seu cofre" else "Ainda não está no cofre", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (c.cca2 in inVault) "Nos seus países" else "Toque para consultar", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

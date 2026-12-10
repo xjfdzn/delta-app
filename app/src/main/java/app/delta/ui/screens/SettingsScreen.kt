@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -83,7 +85,7 @@ fun SettingsScreen(nav: NavController) {
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Ajustes") }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Ajustes") }, navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } }) }) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -110,7 +112,7 @@ fun SettingsScreen(nav: NavController) {
                     Workers.schedule(context)
                 })
             }
-            SettingRow("Atualizar tudo agora", "Câmbio, vistos e fichas de todos os países do cofre") {
+            SettingRow("Atualizar tudo agora", "Câmbio, vistos e fichas de todos os seus países") {
                 run("Atualizando") {
                     g.info.refreshRates()
                     g.info.refreshVisaTable()
@@ -118,13 +120,13 @@ fun SettingsScreen(nav: NavController) {
                     if (errors.isEmpty()) "Tudo atualizado" else "Atualizado com ${errors.size} falhas"
                 }
             }
-            SettingRow("Limpar cache", "Apaga dados baixados (não apaga o cofre nem suas correções)") {
+            SettingRow("Limpar cache", "Apaga dados baixados (não apaga seus dados nem suas correções)") {
                 run("Limpando") { g.info.clearCache(); "Cache limpo" }
             }
             SettingRow("Testar APIs", "Verifica se cada fonte gratuita responde") { nav.navigate("diagnostics") }
 
             SectionLabel("Backup")
-            SettingRow("Exportar backup", "Um arquivo .zip com o cofre, fotos e trilhas") { exportLauncher.launch(BackupManager.fileName()) }
+            SettingRow("Exportar backup", "Um arquivo .zip com viagens, lugares, fotos e trilhas") { exportLauncher.launch(BackupManager.fileName()) }
             SettingRow("Restaurar backup", "Substitui todos os dados atuais pelo arquivo escolhido") {
                 restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
             }
@@ -146,7 +148,7 @@ fun SettingsScreen(nav: NavController) {
                 }
             }
 
-            SectionLabel("Cofre")
+            SectionLabel("Dados")
             SettingRow("Lixeira", "Itens apagados ficam 30 dias antes de sumir") { nav.navigate("trash") }
             SettingRow("Importar do Google Maps", "Lista \"Quero viajar\" via Google Takeout") { nav.navigate("import") }
 

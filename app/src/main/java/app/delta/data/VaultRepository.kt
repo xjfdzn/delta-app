@@ -46,7 +46,7 @@ class VaultRepository(private val db: DeltaDatabase) {
     }
 
     suspend fun saveResearch(r: Research) {
-        ensureCountry(r.cca2)
+        if (r.cca2.isNotBlank()) ensureCountry(r.cca2)
         vault.upsertResearch(r.copy(updatedAt = System.currentTimeMillis()))
     }
 
@@ -58,8 +58,13 @@ class VaultRepository(private val db: DeltaDatabase) {
     suspend fun saveTrip(t: Trip) {
         db.withTransaction {
             t.countries.split(",").filter { it.isNotBlank() }.forEach { cca2 ->
+                // O país entra no guia "Países"; só vira "Viagem marcada" quando a viagem está marcada.
                 val c = vault.countryNow(cca2) ?: VaultCountry(cca2)
-                val newStatus = if (c.status == CountryStatus.VISITADO.key) c.status else CountryStatus.MARCADA.key
+                val newStatus = when {
+                    c.status == CountryStatus.VISITADO.key -> c.status
+                    t.stage == app.delta.data.db.TripStage.MARCADA.key -> CountryStatus.MARCADA.key
+                    else -> c.status
+                }
                 vault.upsertCountry(c.copy(status = newStatus, updatedAt = System.currentTimeMillis()))
             }
             trips.upsertTrip(t.copy(updatedAt = System.currentTimeMillis()))

@@ -4,10 +4,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,7 +29,9 @@ import app.delta.ui.screens.AddCountryScreen
 import app.delta.ui.screens.CalendarScreen
 import app.delta.ui.screens.CountryHubScreen
 import app.delta.ui.screens.DiagnosticsScreen
-import app.delta.ui.screens.HomeScreen
+import app.delta.ui.screens.CountriesScreen
+import app.delta.ui.screens.PlacesScreen
+import app.delta.ui.screens.TripsHomeScreen
 import app.delta.ui.screens.ImportScreen
 import app.delta.ui.screens.ItemDetailScreen
 import app.delta.ui.screens.ItemEditScreen
@@ -44,16 +45,22 @@ import app.delta.ui.screens.TripEditScreen
 import app.delta.ui.screens.TripScreen
 import app.delta.ui.screens.WorldScreen
 
+/** Ordem das abas da tela da viagem. */
+const val TRIP_TAB_PLACES = 1
+const val TRIP_TAB_NOTES = 3
+
 object Routes {
     const val HOME = "home"
+    const val PLACES = "places"
+    const val COUNTRIES = "countries"
     const val CALENDAR = "calendar"
     const val WORLD = "world"
     const val SETTINGS = "settings"
     fun country(cca2: String, tab: Int = 0) = "country/$cca2?tab=$tab"
     fun item(id: String) = "item/$id"
     fun itemEdit(cca2: String? = null, id: String? = null) = "itemEdit?cca2=${cca2 ?: ""}&id=${id ?: ""}"
-    fun research(cca2: String, id: String? = null) = "research?cca2=$cca2&id=${id ?: ""}"
-    fun trip(id: String) = "trip/$id"
+    fun research(cca2: String, id: String? = null, tripId: String? = null) = "research?cca2=$cca2&id=${id ?: ""}&trip=${tripId ?: ""}"
+    fun trip(id: String, tab: Int = 0) = "trip/$id?tab=$tab"
     fun tripEdit(id: String? = null, cca2: String? = null) = "tripEdit?id=${id ?: ""}&cca2=${cca2 ?: ""}"
     fun suggestions(cca2: String) = "suggestions/$cca2"
 }
@@ -61,10 +68,9 @@ object Routes {
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Início", Icons.Filled.Home),
-    Tab(Routes.CALENDAR, "Calendário", Icons.Filled.DateRange),
-    Tab(Routes.WORLD, "Mundo", Icons.Filled.Place),
-    Tab(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
+    Tab(Routes.HOME, "Viagens", Icons.Filled.Home),
+    Tab(Routes.PLACES, "Lugares", Icons.Filled.Place),
+    Tab(Routes.COUNTRIES, "Países", Icons.AutoMirrored.Filled.List),
 )
 
 @Composable
@@ -109,13 +115,15 @@ fun DeltaApp() {
 private fun DeltaNavHost(nav: NavHostController, modifier: Modifier) {
     val back: () -> Unit = { nav.popBackStack() }
     NavHost(nav, startDestination = Routes.HOME, modifier = modifier) {
-        composable(Routes.HOME) { HomeScreen(nav) }
+        composable(Routes.HOME) { TripsHomeScreen(nav) }
+        composable(Routes.PLACES) { PlacesScreen(nav) }
+        composable(Routes.COUNTRIES) { CountriesScreen(nav) }
         composable(Routes.CALENDAR) { CalendarScreen(nav) }
         composable(Routes.WORLD) { WorldScreen(nav) }
         composable(Routes.SETTINGS) { SettingsScreen(nav) }
         composable("addCountry") {
             AddCountryScreen(onBack = back, onPicked = { cca2 ->
-                nav.navigate(Routes.country(cca2)) { popUpTo(Routes.HOME) }
+                nav.navigate(Routes.country(cca2)) { popUpTo(Routes.COUNTRIES) }
             })
         }
         composable(
@@ -146,15 +154,24 @@ private fun DeltaNavHost(nav: NavHostController, modifier: Modifier) {
             )
         }
         composable(
-            "research?cca2={cca2}&id={id}",
+            "research?cca2={cca2}&id={id}&trip={trip}",
             arguments = listOf(
                 navArgument("cca2") { type = NavType.StringType; defaultValue = "" },
                 navArgument("id") { type = NavType.StringType; defaultValue = "" },
+                navArgument("trip") { type = NavType.StringType; defaultValue = "" },
             ),
         ) { e ->
-            ResearchEditScreen(nav, e.arguments?.getString("cca2").orEmpty(), e.arguments?.getString("id").orEmpty())
+            ResearchEditScreen(
+                nav, e.arguments?.getString("cca2").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getString("trip").orEmpty(),
+            )
         }
-        composable("trip/{id}") { e -> TripScreen(nav, e.arguments?.getString("id") ?: "") }
+        composable(
+            "trip/{id}?tab={tab}",
+            arguments = listOf(
+                navArgument("id") { type = NavType.StringType },
+                navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+            ),
+        ) { e -> TripScreen(nav, e.arguments?.getString("id") ?: "", e.arguments?.getInt("tab") ?: 0) }
         composable(
             "tripEdit?id={id}&cca2={cca2}",
             arguments = listOf(

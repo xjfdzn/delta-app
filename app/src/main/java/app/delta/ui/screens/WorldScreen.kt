@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,7 +48,7 @@ fun WorldScreen(nav: NavController) {
     val visitedItems = items.count { it.status == ItemStatus.VISITADO.key }
     val totalCountries = countries.values.count { it.cca2.length == 2 }.coerceAtLeast(1)
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Mundo") }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Mapa-múndi") }, navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
         // O mapa fica fora da lista para os gestos de arrastar não brigarem com a rolagem.
         OsmMap(

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -104,7 +105,7 @@ fun CalendarScreen(nav: NavController) {
     val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale("pt", "BR"))
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Calendário") }) },
+        topBar = { TopAppBar(title = { Text("Calendário") }, navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(onClick = { nav.navigate(Routes.tripEdit()) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Viagem") })
         },

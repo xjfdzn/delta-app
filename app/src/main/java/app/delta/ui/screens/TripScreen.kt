@@ -24,6 +24,9 @@ import app.delta.data.Country
 import app.delta.data.Dates
 import app.delta.data.InfoRepository
 import app.delta.data.brl
+import app.delta.data.daysPerCountry
+import app.delta.data.whenLabel
+import app.delta.data.db.TripType
 import app.delta.data.db.Category
 import app.delta.data.db.Item
 import app.delta.data.db.ItemStatus
@@ -63,10 +66,10 @@ private fun fmtDuration(min: Int): String = when {
     else -> "${min / 60}h${(min % 60).toString().padStart(2, '0')}"
 }
 
-/** Tela da viagem: roteiro dia a dia, checklist e orçamento. */
+/** Tela da viagem: roteiro, lugares, países, anotações, checklist e orçamento. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripScreen(nav: NavController, id: String) {
+fun TripScreen(nav: NavController, id: String, initialTab: Int = 0) {
     val g = graph()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -76,7 +79,7 @@ fun TripScreen(nav: NavController, id: String) {
     val rates by g.info.rates().collectAsState(initial = emptyList())
     var countries by remember { mutableStateOf<Map<String, Country>>(emptyMap()) }
     var holidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(initialTab) }
     var addToDay by remember { mutableStateOf<Int?>(null) }
     var moving by remember { mutableStateOf<TripEntry?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -95,6 +98,13 @@ fun TripScreen(nav: NavController, id: String) {
     }
     val codes = t.countries.split(",").filter { it.isNotBlank() }
     val days = Dates.days(t.startDate, t.endDate)
+    // Em qual país cada dia cai, pelos dias informados para cada país na ordem da rota.
+    val perCountry = t.daysPerCountry()
+    val dayCountry: List<String?> = if (codes.size > 1 && perCountry.isNotEmpty()) {
+        codes.flatMap { c -> List(perCountry[c] ?: 0) { c } }.let { l -> days.indices.map { l.getOrNull(it) } }
+    } else {
+        days.map { codes.singleOrNull() }
+    }
     val itemsById = allItems.associateBy { it.id }
     val rateMap = rates.associate { it.currency to it.perBrl }
     fun toBrl(i: Item): Double? {
@@ -120,7 +130,7 @@ fun TripScreen(nav: NavController, id: String) {
     }
 
     fun itineraryText(): String = buildString {
-        appendLine("✈ ${t.name} · ${Dates.range(t.startDate, t.endDate)}")
+        appendLine("✈ ${t.name} · ${t.whenLabel()}")
         days.forEachIndexed { i, d ->
             appendLine()
             appendLine("Dia ${i + 1} · ${Dates.weekday(d)}, ${Dates.short(d)}")
@@ -140,7 +150,7 @@ fun TripScreen(nav: NavController, id: String) {
                     Column {
                         Text(t.name, maxLines = 1)
                         Text(
-                            codes.joinToString(" ") { countries[it]?.flag ?: it } + "  " + Dates.range(t.startDate, t.endDate),
+                            "${TripType.of(t.type).emoji} " + codes.joinToString(" ") { countries[it]?.flag ?: it } + "  " + t.whenLabel(),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -158,14 +168,21 @@ fun TripScreen(nav: NavController, id: String) {
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            TabRow(selectedTabIndex = tab) {
-                listOf("Roteiro", "Checklist", "Orçamento").forEachIndexed { i, label ->
+            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
+                listOf("Roteiro", "Lugares", "Países", "Anotações", "Checklist", "Orçamento").forEachIndexed { i, label ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
                 }
             }
             when (tab) {
                 0 -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
+                    if (days.isEmpty()) {
+                        item {
+                            EmptyState("Sem datas ainda", "Quando definir as datas, o roteiro aparece aqui dia a dia. Enquanto isso, escolha os lugares na aba Lugares.")
+                        }
+                        item {
+                            Button(onClick = { nav.navigate(Routes.tripEdit(t.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Definir datas") }
+                        }
+                    } else item {
                         val d = Dates.daysUntil(t.startDate) ?: 0
                         val end = Dates.daysUntil(t.endDate) ?: 0
                         Text(
@@ -186,7 +203,11 @@ fun TripScreen(nav: NavController, id: String) {
                         item(key = "day$i") {
                             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Dia ${i + 1} · ${Dates.weekday(date)}, ${Dates.short(date)}", fontWeight = FontWeight.SemiBold)
+                                    val dc = dayCountry.getOrNull(i)?.takeIf { codes.size > 1 }
+                                    Text(
+                                        "Dia ${i + 1} · ${Dates.weekday(date)}, ${Dates.short(date)}" + (dc?.let { "  ${countries[it]?.flag ?: it}" } ?: ""),
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                     val totals = listOf(fmtDuration(minutes), if (cost > 0) "≈ ${cost.brl()}" else "").filter { it.isNotBlank() }
                                     if (totals.isNotEmpty()) Text(totals.joinToString(" · "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (minutes > 10 * 60) Text("Dia cheio: mais de 10 horas de atividades", fontSize = 12.sp, color = Color(0xFFC2410C))
@@ -199,7 +220,7 @@ fun TripScreen(nav: NavController, id: String) {
                         }
                         if (dayEntries.isEmpty()) {
                             item(key = "empty$i") {
-                                Text("Nada planejado. Toque em + para escolher do cofre.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Nada planejado. Toque em + para escolher dos seus lugares.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         items(dayEntries, key = { it.id }) { e ->
@@ -219,7 +240,19 @@ fun TripScreen(nav: NavController, id: String) {
                     }
                     item { Spacer(Modifier.height(32.dp)) }
                 }
-                1 -> ChecklistTab(t, codes, countries, entries.mapNotNull { itemsById[it.itemId] }, ::saveChecklist)
+                1 -> TripPlacesTab(
+                    nav, t, codes, countries,
+                    allItems.filter { it.cca2 in codes && it.status != ItemStatus.DESCARTADO.key },
+                    entries, days,
+                ) { item, day ->
+                    scope.launch {
+                        g.vault.addToTrip(t.id, item.id, day)
+                        NextTripWidget.updateAll(context)
+                    }
+                }
+                2 -> TripCountriesTab(nav, t, codes, countries, rates)
+                3 -> TripNotesTab(nav, t, countries)
+                4 -> ChecklistTab(t, codes, countries, entries.mapNotNull { itemsById[it.itemId] }, ::saveChecklist)
                 else -> BudgetTab(t, entries.mapNotNull { itemsById[it.itemId] }, days.size, ::toBrl)
             }
         }
@@ -228,6 +261,7 @@ fun TripScreen(nav: NavController, id: String) {
     addToDay?.let { day ->
         AddItemDialog(
             candidates = allItems.filter { it.cca2 in codes && it.status != ItemStatus.DESCARTADO.key },
+            preferCountry = dayCountry.getOrNull(day),
             scheduled = entries.map { it.itemId }.toSet(),
             countries = countries,
             title = "Dia ${day + 1} · ${Dates.short(days[day])}",
@@ -352,6 +386,7 @@ private fun AddItemDialog(
     candidates: List<Item>,
     scheduled: Set<String>,
     countries: Map<String, Country>,
+    preferCountry: String? = null,
     title: String,
     onDismiss: () -> Unit,
     onPick: (Item) -> Unit,
@@ -361,7 +396,7 @@ private fun AddItemDialog(
     val n = q.normalizedForSearch()
     val list = candidates
         .filter { n.isBlank() || "${it.name} ${it.city}".normalizedForSearch().contains(n) }
-        .sortedWith(compareBy<Item>({ it.id in scheduled }, { -it.priority }, { it.city }, { it.name }))
+        .sortedWith(compareBy<Item>({ it.id in scheduled }, { it.cca2 != preferCountry }, { -it.priority }, { it.city }, { it.name }))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -422,7 +457,8 @@ private fun ChecklistTab(t: Trip, codes: List<String>, countries: Map<String, Co
                                 val name = countries[c]?.namePt ?: c
                                 val visa = g.info.valueOf(c, InfoRepository.KEY_VISA)
                                 if (visa != null) {
-                                    val label = InfoRepository.visaLabel(visa)
+                                    val raw = try { JSONObject(visa).optString("raw", visa) } catch (_: Exception) { visa }
+                                    val label = InfoRepository.visaLabel(raw)
                                     if (!label.startsWith("Isento") && !label.startsWith("Seu")) out += "$name: $label"
                                 }
                                 val energy = g.info.valueOf(c, InfoRepository.KEY_ENERGY)
@@ -477,6 +513,16 @@ private fun BudgetTab(t: Trip, items: List<Item>, dayCount: Int, toBrl: (Item) -
     val unknown = items.filter { it.price != null && toBrl(it) == null }
     val noPrice = items.count { it.price == null }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        t.budget?.let { b ->
+            item {
+                InfoCard("Orçamento previsto") {
+                    KeyValue("Previsto", b.brl())
+                    KeyValue("Atividades do roteiro", total.brl())
+                    KeyValue("Sobra para o resto", (b - total).brl())
+                    if (dayCount > 0) KeyValue("Previsto por dia", (b / dayCount).brl())
+                }
+            }
+        }
         item {
             InfoCard("Atividades do roteiro") {
                 KeyValue("Total estimado", if (total > 0) total.brl() else "—")

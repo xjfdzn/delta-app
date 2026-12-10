@@ -284,6 +284,9 @@ fun ItemDetailScreen(nav: NavController, id: String) {
                     if (options.isEmpty()) Text("Nenhuma viagem inclui este país. Crie uma na aba Viagens.")
                     options.forEach { t ->
                         Text(t.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                        if (Dates.parse(t.startDate) == null) {
+                            Text("Essa viagem ainda não tem datas.", style = MaterialTheme.typography.bodySmall)
+                        }
                         Dates.days(t.startDate, t.endDate).forEachIndexed { idx, d ->
                             Text(
                                 "Dia ${idx + 1} · ${Dates.weekday(d)} ${Dates.short(d)}",

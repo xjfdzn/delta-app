@@ -47,12 +47,14 @@ import app.delta.data.db.Research
 import app.delta.data.db.researchTopics
 import app.delta.data.newId
 import app.delta.ui.Routes
+import app.delta.ui.TRIP_TAB_NOTES
 import app.delta.ui.ShareInbox
 import app.delta.ui.components.CountryPickerDialog
 import app.delta.ui.components.FilterPill
 import app.delta.ui.components.SectionLabel
 import app.delta.ui.components.toast
 import app.delta.ui.graph
+import app.delta.data.phase
 import kotlinx.coroutines.launch
 
 /** Tela de "Compartilhar > Delta": salva um link/texto de outro app como lugar ou como pesquisa. */
@@ -78,6 +80,14 @@ fun ShareScreen(nav: NavController) {
     var picking by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf<String?>(null) }
+    val allTrips by g.vault.trips.trips().collectAsState(initial = emptyList())
+    val openTrips = allTrips.filter { it.phase() != app.delta.data.TripPhase.CONCLUIDA }
+    var tripId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(country, openTrips.size) {
+        val cc = country?.cca2
+        if (tripId == null && cc != null) tripId = openTrips.firstOrNull { cc in it.countries.split(",") }?.id
+    }
 
     LaunchedEffect(text) {
         // Links do Google Maps às vezes trazem coordenadas.
@@ -106,7 +116,7 @@ fun ShareScreen(nav: NavController) {
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(selected = asPlace, onClick = { asPlace = true }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Lugar") }
-                SegmentedButton(selected = !asPlace, onClick = { asPlace = false }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Pesquisa") }
+                SegmentedButton(selected = !asPlace, onClick = { asPlace = false }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Anotação") }
             }
             OutlinedTextField(name, { name = it }, label = { Text(if (asPlace) "Nome do lugar" else "Título") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,6 +160,13 @@ fun ShareScreen(nav: NavController) {
                     Category.entries.forEach { c -> FilterPill("${c.emoji} ${c.label}", category == c.key) { category = c.key } }
                 }
             } else {
+                SectionLabel("Em qual viagem")
+                if (openTrips.isEmpty()) {
+                    Text("Você ainda não tem viagens. A anotação fica guardada no país e aparece quando criar uma viagem para ele.", style = MaterialTheme.typography.bodySmall)
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    openTrips.forEach { t -> FilterPill("${app.delta.data.db.TripType.of(t.type).emoji} ${t.name}", tripId == t.id) { tripId = if (tripId == t.id) null else t.id } }
+                }
                 SectionLabel("Assunto")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     researchTopics.forEach { t -> FilterPill(t, topic == t) { topic = t } }
@@ -159,23 +176,31 @@ fun ShareScreen(nav: NavController) {
             Button(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    val c = country ?: return@Button context.toast("Escolha o país")
+                    val c = country
+                    if (c == null && (asPlace || tripId == null)) return@Button context.toast(if (asPlace) "Escolha o país" else "Escolha a viagem ou o país")
                     scope.launch {
                         if (asPlace) {
                             val item = Item(
-                                newId(), c.cca2, category = category, name = name.ifBlank { "Lugar salvo" }, city = city,
+                                newId(), c!!.cca2, category = category, name = name.ifBlank { "Lugar salvo" }, city = city,
                                 lat = lat, lng = lng, description = note, sourceUrl = url,
                             )
                             g.vault.saveItem(item)
                         } else {
-                            g.vault.saveResearch(Research(newId(), c.cca2, title = name.ifBlank { "Pesquisa" }, topic = topic, body = text, note = note, sourceUrl = url))
+                            g.vault.saveResearch(
+                                Research(newId(), c?.cca2 ?: "", tripId = tripId, title = name.ifBlank { "Anotação" }, topic = topic, body = text, note = note, sourceUrl = url),
+                            )
                         }
-                        context.toast("Salvo em ${c.namePt}")
+                        context.toast("Salvo")
                         ShareInbox.pending.value = null
-                        nav.navigate(Routes.country(c.cca2, if (asPlace) 1 else 2)) { popUpTo(Routes.HOME) }
+                        val tid = tripId
+                        when {
+                            asPlace -> nav.navigate(Routes.country(c!!.cca2, 1)) { popUpTo(Routes.HOME) }
+                            tid != null -> nav.navigate(Routes.trip(tid, TRIP_TAB_NOTES)) { popUpTo(Routes.HOME) }
+                            else -> nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+                        }
                     }
                 },
-            ) { Text(if (asPlace) "Salvar em Quero ir" else "Salvar pesquisa") }
+            ) { Text(if (asPlace) "Salvar em Lugares" else "Salvar anotação") }
         }
     }
     if (picking) CountryPickerDialog(onDismiss = { picking = false }, onPick = { country = it; picking = false })

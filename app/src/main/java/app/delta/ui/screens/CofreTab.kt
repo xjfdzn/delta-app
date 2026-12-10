@@ -89,7 +89,7 @@ fun CofreTab(nav: NavController, country: Country) {
             item {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
-                    placeholder = { Text("Buscar no cofre") },
+                    placeholder = { Text("Buscar nos lugares") },
                     leadingIcon = { Icon(Icons.Filled.Search, null) },
                     shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth(),
                 )
@@ -132,7 +132,7 @@ fun CofreTab(nav: NavController, country: Country) {
             if (items != null && items!!.isEmpty()) {
                 item {
                     EmptyState(
-                        "Cofre vazio",
+                        "Nenhum lugar salvo",
                         "Adicione um lugar com + Item, ou compartilhe um link do Google Maps, Instagram ou TikTok para o Delta.",
                     )
                 }

@@ -121,7 +121,7 @@ fun ImportScreen(nav: NavController) {
                             items.map { it.cca2 }.distinct().forEach { g.vault.ensureCountry(it) }
                             g.vault.vault.upsertItems(items)
                             context.toast("${items.size} lugares importados")
-                            nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+                            nav.navigate(Routes.PLACES) { popUpTo(Routes.HOME) }
                         }
                     },
                     enabled = n > 0,
@@ -144,7 +144,7 @@ fun ImportScreen(nav: NavController) {
                         Text(if (places.isEmpty()) "Escolher arquivo CSV" else "Escolher outro arquivo")
                     }
                     if (fileName.isNotBlank()) Text("Arquivo: $fileName · ${places.size} lugares", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (duplicates > 0) Text("$duplicates já estavam no cofre e foram ignorados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (duplicates > 0) Text("$duplicates já estavam salvos e foram ignorados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             progress?.let { (d, t) ->

@@ -1,5 +1,6 @@
 package app.delta.data.db
 
+
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -65,7 +66,10 @@ data class Attachment(
 @Entity(tableName = "research", indices = [Index("cca2")])
 data class Research(
     @PrimaryKey val id: String,
+    /** País a que a anotação se refere, ou vazio. */
     val cca2: String,
+    /** Viagem dona da anotação; nulo nas anotações antigas, feitas por país. */
+    val tripId: String? = null,
     val title: String,
     val topic: String = "Dicas",
     val body: String = "",
@@ -80,11 +84,19 @@ data class Research(
 data class Trip(
     @PrimaryKey val id: String,
     val name: String,
+    /** Data de ida (yyyy-MM-dd) ou vazio quando a viagem ainda é só uma ideia. */
     val startDate: String,
     val endDate: String,
+    /** Países na ordem da rota, separados por vírgula. */
     val countries: String,
     val checklist: String = "[]",
     val notes: String = "",
+    val type: String = TripType.UNICO.key,
+    val stage: String = TripStage.PLANEJANDO.key,
+    /** Dias em cada país, JSON {"IT":5,"FR":4}. */
+    val countryDays: String = "{}",
+    val budget: Double? = null,
+    val companions: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 )

@@ -53,25 +53,27 @@ import app.delta.ui.components.toast
 import app.delta.ui.graph
 import kotlinx.coroutines.launch
 
-/** Tela 13: pesquisas e anotações coladas de outros apps. */
+/** Anotações da viagem: textos escritos à mão ou colados de outros apps. */
 @Composable
-fun ResearchTab(nav: NavController, country: Country) {
+fun TripNotesTab(nav: NavController, trip: app.delta.data.db.Trip, countries: Map<String, Country>) {
     val g = graph()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val list by g.vault.vault.research(country.cca2).collectAsState(initial = null)
+    val codes = trip.countries.split(",").filter { it.isNotBlank() }
+    val list by remember(trip.id, trip.countries) { g.vault.vault.tripResearch(trip.id, codes) }.collectAsState(initial = null)
+    val single = codes.singleOrNull() ?: ""
     var expanded by remember { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Text(
-                    "Cole aqui o que você pesquisou no modo IA do Google, no ChatGPT ou em qualquer site. Fica salvo por assunto, com o link de origem.",
+                    "Suas anotações da viagem: escreva ou cole o que pesquisou. Ficam separadas por assunto e por país.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (list?.isEmpty() == true) item { EmptyState("Nenhuma pesquisa ainda", "Copie um texto e toque em Colar pesquisa.") }
+            if (list?.isEmpty() == true) item { EmptyState("Nenhuma anotação ainda", "Toque em Nova, ou copie um texto e toque em Colar.") }
             items(list ?: emptyList(), key = { it.id }) { r ->
                 val open = expanded == r.id
                 Surface(
@@ -80,7 +82,12 @@ fun ResearchTab(nav: NavController, country: Country) {
                     modifier = Modifier.fillMaxWidth().clickable { expanded = if (open) null else r.id },
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Pill(r.topic, MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Pill(r.topic, MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer)
+                            if (codes.size > 1 && r.cca2.isNotBlank()) {
+                                Pill("${countries[r.cca2]?.flag ?: ""} ${countries[r.cca2]?.namePt ?: r.cca2}", MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
                         Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(r.body, maxLines = if (open) Int.MAX_VALUE else 3)
                         if (r.note.isNotBlank()) {
@@ -88,7 +95,7 @@ fun ResearchTab(nav: NavController, country: Country) {
                         }
                         if (open) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { nav.navigate(Routes.research(country.cca2, r.id)) }) { Text("Editar") }
+                                OutlinedButton(onClick = { nav.navigate(Routes.research(r.cca2, r.id, trip.id)) }) { Text("Editar") }
                                 if (!r.sourceUrl.isNullOrBlank()) {
                                     OutlinedButton(onClick = { context.openUrl(r.sourceUrl ?: "") }) { Text("Abrir origem") }
                                 }
@@ -109,7 +116,7 @@ fun ResearchTab(nav: NavController, country: Country) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ExtendedFloatingActionButton(
-                onClick = { nav.navigate(Routes.research(country.cca2)) },
+                onClick = { nav.navigate(Routes.research(single, null, trip.id)) },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text("Nova") },
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -125,14 +132,14 @@ fun ResearchTab(nav: NavController, country: Country) {
                             val id = newId()
                             val url = Regex("https?://\\S+").find(text)?.value
                             g.vault.saveResearch(
-                                Research(id, country.cca2, title = text.lineSequence().first().take(60), body = text, sourceUrl = url),
+                                Research(id, single, tripId = trip.id, title = text.lineSequence().first().take(60), body = text, sourceUrl = url),
                             )
-                            nav.navigate(Routes.research(country.cca2, id))
+                            nav.navigate(Routes.research(single, id, trip.id))
                         }
                     }
                 },
                 icon = { Text("📋") },
-                text = { Text("Colar pesquisa") },
+                text = { Text("Colar") },
             )
         }
     }
@@ -180,7 +187,7 @@ fun CountryTripsTab(nav: NavController, country: Country) {
     val trips by g.vault.trips.trips().collectAsState(initial = emptyList())
     val mine = trips.filter { country.cca2 in it.countries.split(",") }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (mine.isEmpty()) item { EmptyState("Nenhuma viagem para ${country.namePt}", "Crie uma viagem com datas e monte o roteiro dia a dia com os itens do cofre.") }
+        if (mine.isEmpty()) item { EmptyState("Nenhuma viagem para ${country.namePt}", "Crie uma viagem e monte o roteiro com os lugares salvos.") }
         items(mine, key = { it.id }) { t -> TripCard(t) { nav.navigate(Routes.trip(t.id)) } }
         item {
             OutlinedButton(onClick = { nav.navigate(Routes.tripEdit(cca2 = country.cca2)) }, modifier = Modifier.fillMaxWidth()) {

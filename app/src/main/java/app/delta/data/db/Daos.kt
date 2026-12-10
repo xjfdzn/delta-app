@@ -87,6 +87,9 @@ interface VaultDao {
     @Query("SELECT * FROM research WHERE deletedAt IS NULL")
     fun allResearch(): Flow<List<Research>>
 
+    @Query("SELECT * FROM research WHERE deletedAt IS NULL AND (tripId = :tripId OR (tripId IS NULL AND cca2 IN (:codes))) ORDER BY updatedAt DESC")
+    fun tripResearch(tripId: String, codes: List<String>): Flow<List<Research>>
+
     @Query("SELECT * FROM research WHERE id = :id")
     suspend fun researchNow(id: String): Research?
 
@@ -99,7 +102,7 @@ interface VaultDao {
 
 @Dao
 interface TripDao {
-    @Query("SELECT * FROM trip ORDER BY startDate")
+    @Query("SELECT * FROM trip ORDER BY CASE WHEN startDate = '' THEN 1 ELSE 0 END, startDate")
     fun trips(): Flow<List<Trip>>
 
     @Query("SELECT * FROM trip ORDER BY startDate")
@@ -125,6 +128,9 @@ interface TripDao {
 
     @Query("SELECT * FROM trip_entry WHERE tripId = :tripId ORDER BY day, position")
     suspend fun entriesNow(tripId: String): List<TripEntry>
+
+    @Query("SELECT * FROM trip_entry")
+    fun allEntries(): Flow<List<TripEntry>>
 
     @Query("SELECT * FROM trip_entry WHERE itemId = :itemId")
     suspend fun entriesOfItem(itemId: String): List<TripEntry>

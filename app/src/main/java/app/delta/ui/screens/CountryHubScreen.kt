@@ -50,7 +50,7 @@ import app.delta.ui.graph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Tela 3: Painel do país com as abas Ficha, Cofre, Pesquisas, Mapa e Viagens. */
+/** Guia do país: Ficha, Lugares salvos, Mapa e Viagens que passam por ele. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CountryHubScreen(nav: NavController, cca2: String, initialTab: Int) {
@@ -68,7 +68,7 @@ fun CountryHubScreen(nav: NavController, cca2: String, initialTab: Int) {
         country = g.countries.byCode(cca2)
         g.vault.ensureCountry(cca2)
     }
-    val tabs = listOf("Ficha", "Cofre", "Pesquisas", "Mapa", "Viagens")
+    val tabs = listOf("Ficha", "Lugares", "Mapa", "Viagens")
 
     Scaffold(
         topBar = {
@@ -129,7 +129,7 @@ fun CountryHubScreen(nav: NavController, cca2: String, initialTab: Int) {
                                 context.shareText(text, country?.namePt ?: "Delta")
                             }
                         })
-                        DropdownMenuItem(text = { Text("Remover país do cofre") }, onClick = { menu = false; confirmRemove = true })
+                        DropdownMenuItem(text = { Text("Remover dos meus países") }, onClick = { menu = false; confirmRemove = true })
                     }
                 },
             )
@@ -144,8 +144,7 @@ fun CountryHubScreen(nav: NavController, cca2: String, initialTab: Int) {
                 when (tab) {
                     0 -> FichaTab(c)
                     1 -> CofreTab(nav, c)
-                    2 -> ResearchTab(nav, c)
-                    3 -> CountryMapTab(nav, c)
+                    2 -> CountryMapTab(nav, c)
                     else -> CountryTripsTab(nav, c)
                 }
             }

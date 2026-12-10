@@ -80,7 +80,7 @@ fun SuggestionsScreen(nav: NavController, cca2: String) {
             else -> LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item {
                     Text(
-                        "Lugares com artigo na Wikipédia num raio de 10 km da capital. Toque em + para guardar como \"Talvez\" no cofre.",
+                        "Lugares com artigo na Wikipédia num raio de 10 km da capital. Toque em + para guardar como \"Talvez\" em Lugares.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -92,7 +92,7 @@ fun SuggestionsScreen(nav: NavController, cca2: String) {
                             Text(title, fontWeight = FontWeight.Medium)
                             Text(
                                 (km?.let { String.format(java.util.Locale("pt", "BR"), "%.1f km do centro", it) } ?: "") +
-                                    if (inVault) " · no cofre" else "",
+                                    if (inVault) " · já salvo" else "",
                                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -108,7 +108,7 @@ fun SuggestionsScreen(nav: NavController, cca2: String) {
                                     ),
                                 )
                                 added = added + title
-                                context.toast("Guardado no cofre")
+                                context.toast("Salvo em Lugares")
                             }
                         }) { Text(if (inVault) "✓" else "+") }
                     }

@@ -45,3 +45,30 @@ enum class CountryStatus(val key: String, val label: String) {
 }
 
 val researchTopics = listOf("Roteiro", "Transporte", "Dinheiro", "Documentos", "Saúde", "Comida", "Dicas")
+
+enum class TripType(val key: String, val label: String, val emoji: String) {
+    UNICO("unico", "País único", "📍"),
+    MULTIPLOS("multiplos", "Vários países", "🗺️"),
+    MOCHILAO("mochilao", "Mochilão", "🎒"),
+    ROADTRIP("roadtrip", "Road trip", "🚗"),
+    CRUZEIRO("cruzeiro", "Cruzeiro", "🚢"),
+    TRABALHO("trabalho", "Trabalho", "💼"),
+    BATEVOLTA("batevolta", "Bate e volta", "⚡"),
+    ;
+
+    companion object {
+        fun of(key: String): TripType = entries.firstOrNull { it.key == key } ?: UNICO
+    }
+}
+
+/** Fase escolhida pela pessoa. "Em viagem" e "Concluída" saem das datas. */
+enum class TripStage(val key: String, val label: String) {
+    IDEIA("ideia", "Ideia"),
+    PLANEJANDO("planejando", "Planejando"),
+    MARCADA("marcada", "Marcada"),
+    ;
+
+    companion object {
+        fun of(key: String): TripStage = entries.firstOrNull { it.key == key } ?: PLANEJANDO
+    }
+}
